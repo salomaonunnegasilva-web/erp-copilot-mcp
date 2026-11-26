@@ -77,3 +77,9 @@ def test_chunks_never_cross_pages_and_respect_size():
     assert all(len(c.content) <= 500 for c in chunks)
     assert [c.chunk_index for c in chunks if c.page == 1] == list(range(sum(c.page == 1 for c in chunks)))
     assert chunks[-1].content == "Short page two."
+
+
+def test_normalize_strips_crlf_and_control_chars():
+    from erp_copilot.ingest import _normalize
+
+    assert _normalize("2. Return windows\r\n\x7f\r\nUnused items\rok") == "2. Return windows\n\nUnused items\nok"
