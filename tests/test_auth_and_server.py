@@ -124,3 +124,10 @@ def test_http_transport_requires_bearer_token():
         prm = client.get("/.well-known/oauth-protected-resource").json()
         assert prm["resource"] == "http://localhost:8000"
         assert client.get("/healthz").json()["status"] == "ok"
+
+
+def test_audit_events_can_go_to_stderr(capsys):
+    from erp_copilot.audit import write_event
+
+    write_event({"tool": "list_tables", "status": "ok"}, path="-")
+    assert '"tool": "list_tables"' in capsys.readouterr().err

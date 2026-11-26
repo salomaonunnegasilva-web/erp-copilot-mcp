@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import sys
 import threading
 import time
 import uuid
@@ -39,10 +40,17 @@ def _clip(value: Any) -> Any:
 
 def write_event(event: dict[str, Any], path: str | None = None) -> None:
     path = path or get_settings().audit_log_path
+    line = json.dumps(event, default=str, ensure_ascii=False)
+    if path in ("-", "stderr"):
+        # Container platforms (Render, Cloud Run, Fly) collect stderr into their log viewer and drains.
+        # stderr, not stdout: stdout carries the protocol in the stdio transport.
+        with _lock:
+            sys.stderr.write(line + "\n")
+            sys.stderr.flush()
+        return
     directory = os.path.dirname(path)
     if directory:
         os.makedirs(directory, exist_ok=True)
-    line = json.dumps(event, default=str, ensure_ascii=False)
     with _lock, open(path, "a", encoding="utf-8") as fh:
         fh.write(line + "\n")
 

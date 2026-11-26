@@ -1,4 +1,4 @@
-"""Command line: erp-copilot serve | ingest | eval | agent-eval | check"""
+"""Command line: erp-copilot serve | init-db | ingest | eval | agent-eval | check"""
 
 from __future__ import annotations
 
@@ -11,6 +11,13 @@ def _serve(args: argparse.Namespace) -> int:
     from .server import run
 
     run(transport=args.transport, host=args.host, port=args.port)
+    return 0
+
+
+def _init_db(args: argparse.Namespace) -> int:
+    from .db_init import init_db
+
+    print(json.dumps(init_db(sql_dir=args.sql_dir), indent=2))
     return 0
 
 
@@ -75,6 +82,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--host")
     p.add_argument("--port", type=int)
     p.set_defaults(func=_serve)
+
+    p = sub.add_parser(
+        "init-db", help="create the read-only role, schema and sample data on a managed Postgres (idempotent)"
+    )
+    p.add_argument("--sql-dir", default="db/init")
+    p.set_defaults(func=_init_db)
 
     p = sub.add_parser("ingest", help="index the PDFs/Markdown in DOCS_DIR")
     p.add_argument("--docs-dir")

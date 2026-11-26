@@ -25,3 +25,19 @@ def test_settings_from_env(monkeypatch):
     assert s.oauth_required_scopes == ["erp.read", "erp.search"]
     assert s.auth_enabled is True
     assert Settings().auth_enabled is False
+
+
+def test_render_platform_defaults(monkeypatch):
+    monkeypatch.delenv("MCP_PUBLIC_URL", raising=False)
+    monkeypatch.delenv("MCP_ALLOWED_HOSTS", raising=False)
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://erp-copilot-mcp.onrender.com")
+    monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "erp-copilot-mcp.onrender.com")
+    get_settings.cache_clear()
+    s = get_settings()
+    assert s.public_url == "https://erp-copilot-mcp.onrender.com"
+    assert "erp-copilot-mcp.onrender.com" in s.allowed_hosts
+    assert "localhost:*" in s.allowed_hosts
+
+    monkeypatch.setenv("MCP_PUBLIC_URL", "https://erp.example.com")
+    get_settings.cache_clear()
+    assert get_settings().public_url == "https://erp.example.com"  # explicit setting wins

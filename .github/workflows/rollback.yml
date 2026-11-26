@@ -1,0 +1,33 @@
+name: Rollback
+
+# Redeploy an earlier image without rebuilding anything. Every image published by CI/CD is tagged
+# sha-<short commit>, so a rollback is: Actions > Rollback > Run workflow > tag = sha-1a2b3c4.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to deploy (e.g. sha-1a2b3c4 or 0.2.0)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Deploy the requested tag
+        run: |
+          [ -n "$RENDER_DEPLOY_HOOK_URL" ] || { echo "::error::RENDER_DEPLOY_HOOK_URL is not set"; exit 1; }
+          [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::invalid tag"; exit 1; }
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${TAG}"
+          url="${RENDER_DEPLOY_HOOK_URL}&imgURL=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$image")"
+          curl -fsS -X POST "$url" > /dev/null
+          echo "Rollback deploy requested for $image" | tee -a "$GITHUB_STEP_SUMMARY"

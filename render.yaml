@@ -1,0 +1,25 @@
+# Render Blueprint for the MCP server. Render dashboard: New > Blueprint > pick this repository.
+# Render runs the image that CI/CD publishes to GitHub Container Registry; it never builds from source.
+# The database is a managed Postgres with pgvector (e.g. Neon), set up by the pipeline. See docs/deployment.md.
+services:
+  - type: web
+    name: erp-copilot-mcp
+    runtime: image
+    image:
+      url: ghcr.io/salomaonunnegasilva-web/erp-copilot-mcp:latest
+    plan: free # sleeps when idle; use starter or above for an always-on service
+    healthCheckPath: /healthz
+    autoDeploy: false # deploys only come from the pipeline, after tests and evals pass
+    envVars:
+      - key: DATABASE_URL
+        sync: false # the READ-ONLY role: postgresql://copilot_ro:<password>@<direct host>/erp?sslmode=require
+      - key: MCP_DEV_TOKEN
+        generateValue: true # demo auth; replace with the OAUTH_* variables for real users
+      - key: INGEST_ON_START
+        value: "false" # the pipeline indexes documents; the server never holds admin credentials
+      - key: AUDIT_LOG_PATH
+        value: "-" # audit events go to Render's log stream
+      - key: EMBEDDING_PROVIDER
+        value: hash
+      - key: PORT
+        value: "8000"

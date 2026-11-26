@@ -15,8 +15,8 @@ down: ## Stop containers and delete the database volume
 db-only: ## Start just Postgres in Docker (for running the server locally over stdio)
 	docker compose up -d db
 
-db-init: ## Load roles, schema and sample data into ADMIN_DATABASE_URL (when not using Docker's init)
-	for f in db/init/*.sql; do psql "$$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$$f"; done
+db-init: ## Create the read-only role, schema and sample data in ADMIN_DATABASE_URL (idempotent)
+	erp-copilot init-db
 
 ingest: ## Index the documents in DOCS_DIR (drops and rebuilds the index)
 	erp-copilot ingest --rebuild

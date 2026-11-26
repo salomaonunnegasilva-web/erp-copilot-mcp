@@ -36,6 +36,16 @@ def _list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in (_env(name, default) or "").split(",") if item.strip()]
 
 
+def _allowed_hosts() -> list[str]:
+    """Hosts accepted in the Host header (DNS-rebinding protection). On Render, the service's public
+    hostname (RENDER_EXTERNAL_HOSTNAME, set by the platform) is added automatically."""
+    hosts = _list("MCP_ALLOWED_HOSTS", "localhost:*,127.0.0.1:*")
+    platform_host = _env("RENDER_EXTERNAL_HOSTNAME")
+    if platform_host:
+        hosts += [h for h in (platform_host, f"{platform_host}:*") if h not in hosts]
+    return hosts
+
+
 @dataclass(frozen=True)
 class Settings:
     # Database: the server only ever uses the read-only role. The admin URL is for ingestion and eval oracles.
@@ -95,8 +105,8 @@ def get_settings() -> Settings:
         audit_log_path=_env("AUDIT_LOG_PATH", d.audit_log_path),
         http_host=_env("MCP_HOST", d.http_host),
         http_port=int(_env("MCP_PORT", str(d.http_port))),
-        public_url=_env("MCP_PUBLIC_URL", d.public_url),
-        allowed_hosts=_list("MCP_ALLOWED_HOSTS", "localhost:*,127.0.0.1:*"),
+        public_url=_env("MCP_PUBLIC_URL") or _env("RENDER_EXTERNAL_URL") or d.public_url,
+        allowed_hosts=_allowed_hosts(),
         allow_insecure_http=_bool("ALLOW_INSECURE_HTTP", False),
         dev_token=_env("MCP_DEV_TOKEN"),
         oauth_issuer=_env("OAUTH_ISSUER"),

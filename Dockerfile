@@ -12,6 +12,7 @@ COPY src ./src
 RUN pip install .
 
 COPY docs/sample ./docs/sample
+COPY db/init ./db/init
 COPY evals ./evals
 
 RUN useradd --create-home --uid 10001 app && mkdir -p /app/logs && chown app /app/logs
@@ -27,5 +28,7 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
   CMD python -c "import sys, urllib.request; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/healthz').status != 200)"
 
-# Index the documents (idempotent), then serve MCP over streamable HTTP at /mcp.
-CMD ["sh", "-c", "erp-copilot ingest && exec erp-copilot serve --transport http"]
+# Local/demo: index the documents at startup (idempotent), then serve MCP over streamable HTTP at /mcp.
+# Production sets INGEST_ON_START=false: the CD pipeline indexes documents with the admin credentials, so the
+# running server only ever holds the read-only DATABASE_URL.
+CMD ["sh", "-c", "if [ \"${INGEST_ON_START:-true}\" = \"true\" ]; then erp-copilot ingest; fi && exec erp-copilot serve --transport http"]

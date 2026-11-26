@@ -1,6 +1,6 @@
 # ERP Copilot MCP
 
-[![CI](https://github.com/salomaonunnegasilva-web/erp-copilot-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/salomaonunnegasilva-web/erp-copilot-mcp/actions/workflows/ci.yml)
+[![CI/CD](https://github.com/salomaonunnegasilva-web/erp-copilot-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/salomaonunnegasilva-web/erp-copilot-mcp/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![MCP SDK](https://img.shields.io/badge/MCP%20SDK-2.x-6f42c1)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
@@ -23,6 +23,7 @@ It is built the way production integrations need to be built: a read-only databa
 | RAG you can trust | Hybrid retrieval (pgvector + Postgres full-text, fused with RRF) with `[Document, p. N]` citations |
 | Measurable quality | 46-case deterministic eval suite (retrieval, tool correctness vs oracle SQL, guard) in GitHub Actions, plus an optional agent eval with Claude |
 | Local and remote | stdio for Claude Desktop; streamable HTTP with OAuth 2.1 resource-server auth for remote connectors |
+| Production delivery | CI/CD: every green push to `main` publishes a versioned image, migrates the database, deploys to Render and smoke-tests the live service; one-click rollback |
 
 ## Architecture
 
@@ -143,6 +144,18 @@ EMBEDDING_PROVIDER=openai erp-copilot ingest --rebuild && EMBEDDING_PROVIDER=ope
 
 The agent eval scores three things: whether Claude **chose the right tools**, whether its answer contains the facts an oracle query says it must, and whether it **cites the right page**. Add cases to `evals/*.jsonl` as you find failures.
 
+## Deploying to production (CI/CD)
+
+`.github/workflows/ci.yml` is the whole path from commit to production:
+
+1. **CI** on every push and pull request: lint, unit + integration tests, the read-only safety check and the 46 evals, against a real Postgres + pgvector.
+2. **Publish** (pushes to `main` and `v*` tags): the image goes to GitHub Container Registry as `:latest`, `:sha-<commit>` and, for tags, `:<version>`.
+3. **Deploy** (`main`): `erp-copilot init-db` and `erp-copilot ingest` prepare the managed database (Neon), Render's deploy hook rolls out *that exact image digest*, and a smoke test requires `/healthz` = 200 and `/mcp` = 401 without a token.
+
+A red step stops the chain and production keeps the previous version. `Rollback` redeploys any earlier `sha-` tag. The running server only holds the read-only connection string; migrations and indexing use admin credentials inside the pipeline.
+
+Setup takes about 20 minutes (Neon + Render free tiers, four GitHub secrets): **[docs/deployment.md](docs/deployment.md)**.
+
 ## Configuration
 
 All settings are environment variables (a `.env` in the working directory is loaded automatically). See [`.env.example`](.env.example).
@@ -156,7 +169,9 @@ All settings are environment variables (a `.env` in the working directory is loa
 | `OAUTH_ISSUER` / `OAUTH_AUDIENCE` / `OAUTH_JWKS_URL` / `OAUTH_REQUIRED_SCOPES` | – | OAuth 2.1 resource-server mode |
 | `MCP_PUBLIC_URL` / `MCP_ALLOWED_HOSTS` | `http://localhost:8000` / `localhost:*,127.0.0.1:*` | Resource identifier and DNS-rebinding protection |
 | `MAX_ROWS` / `STATEMENT_TIMEOUT_MS` | `200` / `5000` | Guard row cap and per-statement timeout |
-| `AUDIT_LOG_PATH` | `logs/audit.jsonl` | Audit log location |
+| `AUDIT_LOG_PATH` | `logs/audit.jsonl` | Audit log location (`-` writes JSON lines to stderr, for platform log streams) |
+| `INGEST_ON_START` | `true` | Docker image only: index documents at startup. `false` in production, where the pipeline does it |
+| `READONLY_PASSWORD` | – | `erp-copilot init-db`: password for the read-only role (required for remote databases) |
 
 ## Project layout
 
@@ -170,10 +185,13 @@ src/erp_copilot/
   embeddings.py   hash / OpenAI / sentence-transformers providers
   auth.py         dev token + JWT (JWKS) verifiers, OAuth resource-server settings
   audit.py        JSONL audit decorator
+  db_init.py      idempotent role/schema/seed setup for managed Postgres (`erp-copilot init-db`)
   evals.py        deterministic eval suite      agent_eval.py  Claude end-to-end eval
 db/init/          read-only role, schema (with column comments), generated seed data
 docs/sources/     SOP Markdown sources → docs/sample/*.pdf (scripts/build_sample_pdfs.py)
 evals/            golden cases: retrieval, tools, guard, agent
+.github/workflows CI/CD (test, eval, publish, migrate, deploy, smoke test) and rollback
+render.yaml       Render Blueprint for the production service
 tests/            unit + integration tests (incl. a real stdio client session)
 ```
 
@@ -181,7 +199,8 @@ tests/            unit + integration tests (incl. a real stdio client session)
 
 - [ ] Record the demo GIF (Claude Desktop answering the questions above)
 - [ ] Publish the eval delta for real embeddings in this README
-- [ ] OAuth with a hosted IdP and a public HTTPS deployment, used as a remote connector
+- [x] CI/CD to a public HTTPS deployment (GHCR + Neon + Render) with smoke tests and rollback
+- [ ] OAuth with a hosted IdP, used as a claude.ai remote connector
 - [ ] SQL Server adapter for on-premises ERPs
 - [ ] TypeScript port of the server
 - [ ] Listing in MCP server registries
