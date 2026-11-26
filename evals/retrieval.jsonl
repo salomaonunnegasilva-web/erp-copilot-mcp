@@ -1,0 +1,16 @@
+{"id": "R01", "question": "What is the restocking fee for returning an unused item?", "expected": {"source_file": "returns-rma-policy.pdf", "page": 2}}
+{"id": "R02", "question": "How long is an RMA number valid?", "expected": {"source_file": "returns-rma-policy.pdf", "page": 1}}
+{"id": "R03", "question": "Can customers return custom-cut hydraulic hoses?", "expected": {"source_file": "returns-rma-policy.pdf", "page": 3}}
+{"id": "R04", "question": "How quickly is a credit memo issued after a return is inspected?", "expected": {"source_file": "returns-rma-policy.pdf", "page": 3}}
+{"id": "R05", "question": "What triggers a credit hold on a customer account?", "expected": {"source_file": "credit-collections-policy.pdf", "page": 2}}
+{"id": "R06", "question": "What are the standard payment terms for customers?", "expected": {"source_file": "credit-collections-policy.pdf", "page": 1}}
+{"id": "R07", "question": "When is an overdue account sent to a collections agency?", "expected": {"source_file": "credit-collections-policy.pdf", "page": 3}}
+{"id": "R08", "question": "What late fee is charged on overdue balances?", "expected": {"source_file": "credit-collections-policy.pdf", "page": 3}}
+{"id": "R09", "question": "Who approves releasing a customer from credit hold?", "expected": {"source_file": "credit-collections-policy.pdf", "page": 3}}
+{"id": "R10", "question": "What is the cutoff time for same-day shipping?", "expected": {"source_file": "order-fulfillment-sop.pdf", "page": 1}}
+{"id": "R11", "question": "Are partial shipments allowed without the customer's consent?", "expected": {"source_file": "order-fulfillment-sop.pdf", "page": 2}}
+{"id": "R12", "question": "Which shipments need dangerous goods documentation?", "expected": {"source_file": "order-fulfillment-sop.pdf", "page": 3}}
+{"id": "R13", "question": "How is available quantity calculated for reorder decisions?", "expected": {"source_file": "inventory-reorder-sop.pdf", "page": 1}}
+{"id": "R14", "question": "Who must approve expedited freight that costs more than 500 dollars?", "expected": {"source_file": "inventory-reorder-sop.pdf", "page": 2}}
+{"id": "R15", "question": "How often are A items cycle counted?", "expected": {"source_file": "inventory-reorder-sop.pdf", "page": 3}}
+{"id": "R16", "question": "What happens to discontinued SKUs?", "expected": {"source_file": "inventory-reorder-sop.pdf", "page": 3}}

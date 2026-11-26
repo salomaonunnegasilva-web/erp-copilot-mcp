@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-eval:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: erp_admin
+          POSTGRES_PASSWORD: erp_admin
+          POSTGRES_DB: erp
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U erp_admin -d erp"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://copilot_ro:copilot_ro@localhost:5432/erp
+      ADMIN_DATABASE_URL: postgresql://erp_admin:erp_admin@localhost:5432/erp
+      EMBEDDING_PROVIDER: hash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check . && ruff format --check .
+
+      - name: Load schema, read-only role and sample data
+        run: for f in db/init/*.sql; do psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f"; done
+
+      - name: Index documents
+        run: erp-copilot ingest --rebuild
+
+      - name: Safety check (read-only role, guard, index)
+        run: erp-copilot check
+
+      - name: Tests
+        run: pytest -q
+
+      - name: Evals
+        run: erp-copilot eval --json evals/results/latest.json --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload eval results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: evals/results/latest.json
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t erp-copilot-mcp .

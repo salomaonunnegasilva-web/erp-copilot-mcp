@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "erp-copilot": {
+      "command": "/ABSOLUTE/PATH/TO/erp-copilot-mcp/.venv/bin/erp-copilot",
+      "args": ["serve", "--transport", "stdio"],
+      "env": {
+        "DATABASE_URL": "postgresql://copilot_ro:copilot_ro@localhost:5432/erp",
+        "AUDIT_LOG_PATH": "/ABSOLUTE/PATH/TO/erp-copilot-mcp/logs/audit.jsonl"
+      }
+    }
+  }
+}

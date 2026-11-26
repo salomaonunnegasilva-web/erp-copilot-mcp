@@ -1,0 +1,49 @@
+# One-command demo: Postgres 16 + pgvector with the sample ERP, and the MCP server on http://localhost:8000/mcp
+#   cp .env.example .env   (set MCP_DEV_TOKEN)
+#   docker compose up -d --build
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: erp_admin
+      POSTGRES_PASSWORD: erp_admin
+      POSTGRES_DB: erp
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro   # roles, schema and seed data, on first start only
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP, which only comes up after the init scripts have finished
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U erp_admin -d erp"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  mcp:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://copilot_ro:copilot_ro@db:5432/erp
+      # Only used by `erp-copilot ingest` at startup; in production run ingestion as a separate job.
+      ADMIN_DATABASE_URL: postgresql://erp_admin:erp_admin@db:5432/erp
+      MCP_DEV_TOKEN: ${MCP_DEV_TOKEN:?Set MCP_DEV_TOKEN in .env (any random string of 16+ characters)}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-http://localhost:8000}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-localhost:*,127.0.0.1:*}
+      OAUTH_ISSUER: ${OAUTH_ISSUER:-}
+      OAUTH_AUDIENCE: ${OAUTH_AUDIENCE:-}
+      OAUTH_JWKS_URL: ${OAUTH_JWKS_URL:-}
+      OAUTH_REQUIRED_SCOPES: ${OAUTH_REQUIRED_SCOPES:-}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-hash}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-384}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - auditlogs:/app/logs   # docker compose exec mcp tail -f /app/logs/audit.jsonl
+
+volumes:
+  pgdata:
+  auditlogs:
