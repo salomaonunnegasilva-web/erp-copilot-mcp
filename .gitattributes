@@ -1,0 +1,4 @@
+# Keep LF line endings on every OS (SQL init scripts, Dockerfile, docs) so Windows checkouts behave like CI.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
